@@ -129,6 +129,13 @@ module "security_group" {
       protocol    = "tcp"
       description = "ComfyUI"
       cidr_blocks = var.my_ip
+    },
+    {
+      from_port   = 8000
+      to_port     = 8000
+      protocol    = "tcp"
+      description = "Qwen/vLLM inference server"
+      cidr_blocks = var.my_ip
     }
   ]
   egress_rules        = ["all-all"]

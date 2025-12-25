@@ -151,6 +151,117 @@ You may need to run: `pip3.10 install pylzma`.
 
 To start: `python3.10 main.py --listen 0.0.0.0`
 
+## Running Qwen Models
+
+Qwen is a family of large language models from Alibaba. You can run Qwen models on the EC2 instance using vLLM for high-performance inference.
+
+### Install vLLM
+
+```bash
+pip3.10 install vllm
+```
+
+### Run Qwen2.5 with vLLM
+
+Start the OpenAI-compatible API server:
+
+```bash
+python3.10 -m vllm.entrypoints.openai.api_server \
+    --model Qwen/Qwen2.5-7B-Instruct \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --trust-remote-code
+```
+
+For larger models (if you have sufficient VRAM):
+
+```bash
+# Qwen2.5-14B (requires ~32GB VRAM)
+python3.10 -m vllm.entrypoints.openai.api_server \
+    --model Qwen/Qwen2.5-14B-Instruct \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --trust-remote-code
+
+# Qwen2.5-72B with tensor parallelism (requires multi-GPU)
+python3.10 -m vllm.entrypoints.openai.api_server \
+    --model Qwen/Qwen2.5-72B-Instruct \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --tensor-parallel-size 4 \
+    --trust-remote-code
+```
+
+### Run Qwen-VL (Vision-Language Model)
+
+For multimodal tasks with images:
+
+```bash
+python3.10 -m vllm.entrypoints.openai.api_server \
+    --model Qwen/Qwen2-VL-7B-Instruct \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --trust-remote-code
+```
+
+### Query the Qwen API
+
+Once the server is running, you can query it using curl:
+
+```bash
+curl http://$EC2IP:8000/v1/chat/completions \
+    -H "Content-Type: application/json" \
+    -d '{
+        "model": "Qwen/Qwen2.5-7B-Instruct",
+        "messages": [
+            {"role": "user", "content": "What is the capital of France?"}
+        ]
+    }'
+```
+
+Or use the OpenAI Python client:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url=f"http://{EC2IP}:8000/v1",
+    api_key="not-needed"
+)
+
+response = client.chat.completions.create(
+    model="Qwen/Qwen2.5-7B-Instruct",
+    messages=[{"role": "user", "content": "Hello!"}]
+)
+print(response.choices[0].message.content)
+```
+
+### Alternative: Run with Transformers
+
+For quick testing without vLLM:
+
+```bash
+pip3.10 install transformers accelerate torch
+```
+
+```python
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+model_name = "Qwen/Qwen2.5-7B-Instruct"
+tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+model = AutoModelForCausalLM.from_pretrained(
+    model_name,
+    device_map="auto",
+    trust_remote_code=True
+)
+
+messages = [{"role": "user", "content": "What is the capital of France?"}]
+text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+inputs = tokenizer([text], return_tensors="pt").to(model.device)
+outputs = model.generate(**inputs, max_new_tokens=512)
+print(tokenizer.decode(outputs[0], skip_special_tokens=True))
+```
+
 
 
 ## Cleaning up 
